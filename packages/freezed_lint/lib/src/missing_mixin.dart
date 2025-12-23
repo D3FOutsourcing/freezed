@@ -1,6 +1,8 @@
 import 'package:analyzer/error/error.dart' hide LintCode;
+
 import 'package:analyzer/error/listener.dart' show ErrorReporter;
 import 'package:custom_lint_builder/custom_lint_builder.dart';
+import 'package:freezed_lint/src/tools/lint_code_adapter.dart';
 import 'package:freezed_lint/src/tools/freezed_annotation_checker.dart';
 
 class MissingMixin extends DartLintRule {
@@ -24,16 +26,24 @@ class MissingMixin extends DartLintRule {
       final annotation = freezedAnnotationChecker.hasAnnotationOfExact(element);
       if (!annotation) return;
 
-      final name = '_\$${element.name3}';
+      final name = '_\$${element.name}';
       final withClause = node.withClause;
       if (withClause == null) {
-        reporter.atElement2(element, _code, arguments: [name]);
+        reporter.atToken(
+          node.name,
+          AnalyzerLintCode(_code),
+          arguments: [name],
+        );
         return;
       }
 
       final mixins = withClause.mixinTypes;
-      if (mixins.any((m) => name == m.name2.lexeme)) return;
-      reporter.atElement2(element, _code, arguments: [name]);
+      if (mixins.any((m) => name == m.name.lexeme)) return;
+      reporter.atToken(
+        node.name,
+        AnalyzerLintCode(_code),
+        arguments: [name],
+      );
     });
   }
 

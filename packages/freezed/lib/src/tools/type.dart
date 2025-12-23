@@ -1,9 +1,7 @@
-import 'package:analyzer/dart/element/element2.dart';
+import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/nullability_suffix.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:collection/collection.dart';
-
-import 'imports.dart';
 
 extension DartTypeX on DartType {
   bool get isDynamic2 {
@@ -24,27 +22,34 @@ extension DartTypeX on DartType {
   }
 }
 
-/// Returns the [Element2] for a given [DartType]
+/// Returns the [Element] for a given [DartType]
 ///
 /// this is usually type.element, except if it is a typedef then it is
 /// type.alias.element
-Element2? _getElementForType(DartType type) {
+Element? _getElementForType(DartType type) {
   if (type is InterfaceType) {
-    return type.element3;
+    return type.element;
   }
   if (type is FunctionType) {
-    return type.alias?.element2;
+    return type.alias?.element;
   }
   return null;
 }
 
 /// Renders a type based on its string + potential import alias
-String resolveFullTypeStringFrom(LibraryElement2 originLibrary, DartType type) {
-  final owner = originLibrary.firstFragment.prefixes.firstWhereOrNull((e) {
-    return e.imports.any((l) {
-      return l.importedLibrary2!.anyTransitiveExport((library) {
-        return library.id == _getElementForType(type)?.library2?.id;
-      });
+String resolveFullTypeStringFrom(LibraryElement originLibrary, DartType type) {
+  final owner = originLibrary.firstFragment.libraryImports.firstWhereOrNull((
+    e,
+  ) {
+    final importedLibrary = e.importedLibrary;
+    if (importedLibrary == null) return false;
+    final targetLibraryId = _getElementForType(type)?.library?.id;
+    if (targetLibraryId == null) return false;
+
+    if (importedLibrary.id == targetLibraryId) return true;
+
+    return importedLibrary.exportedLibraries.any((l) {
+      return l.id == targetLibraryId;
     });
   });
 
@@ -62,8 +67,8 @@ String resolveFullTypeStringFrom(LibraryElement2 originLibrary, DartType type) {
   // 'dynamic Function(String)'
   //
   // Instead of 'SomeTypedef'
-  if (type is FunctionType && type.alias?.element2 != null) {
-    displayType = type.alias!.element2.name3!;
+  if (type is FunctionType && type.alias?.element != null) {
+    displayType = type.alias!.element.name!;
     if (type.alias!.typeArguments.isNotEmpty) {
       displayType += '<${type.alias!.typeArguments.join(', ')}>';
     }
@@ -84,14 +89,14 @@ String resolveFullTypeStringFrom(LibraryElement2 originLibrary, DartType type) {
   // This a regression in analyzer 5.13.0
   if (type is InterfaceType &&
       type.typeArguments.any((e) => e is InvalidType)) {
-    final dynamicType = type.element3.library2.typeProvider.dynamicType;
+    final dynamicType = type.element.library.typeProvider.dynamicType;
     var modified = type;
     modified.typeArguments..replaceWhere((t) => t is InvalidType, dynamicType);
     displayType = modified.getDisplayString();
   }
 
-  if (owner != null) {
-    return '${owner.name3}.$displayType';
+  if (owner != null && owner.prefix != null) {
+    return '${owner.prefix!.name}.$displayType';
   }
 
   return displayType;

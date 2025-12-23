@@ -1,5 +1,6 @@
 import 'package:analyzer/dart/ast/ast.dart';
-import 'package:analyzer/dart/element/element2.dart';
+import 'package:analyzer/dart/element/element.dart';
+import 'package:analyzer/dart/element/nullability_suffix.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:collection/collection.dart';
 import 'package:freezed/src/ast.dart';
@@ -11,10 +12,20 @@ class GenericsDefinitionTemplate {
   GenericsDefinitionTemplate(this.typeParameters);
 
   factory GenericsDefinitionTemplate.fromGenericElement(
-    List<TypeParameterElement2> generics,
+    List<TypeParameterElement> generics,
   ) {
     return GenericsDefinitionTemplate(
-      generics.map((e) => e.displayString2()).toList(),
+      generics.map((e) {
+        final name = e.name!;
+        final bound = e.bound;
+        if (bound == null ||
+            bound.isDynamic2 ||
+            (bound.isDartCoreObject &&
+                bound.nullabilitySuffix == NullabilitySuffix.question)) {
+          return name;
+        }
+        return '$name extends ${resolveFullTypeStringFrom(e.library!, bound)}';
+      }).nonNulls.toList(),
     );
   }
 
@@ -36,9 +47,9 @@ class GenericsParameterTemplate {
   GenericsParameterTemplate(this.typeParameters);
 
   factory GenericsParameterTemplate.fromGenericElement(
-    List<TypeParameterElement2> generics,
+    List<TypeParameterElement> generics,
   ) {
-    return GenericsParameterTemplate(generics.map((e) => e.name3!).toList());
+    return GenericsParameterTemplate(generics.map((e) => e.name).nonNulls.toList());
   }
   final List<String> typeParameters;
 
@@ -70,13 +81,13 @@ class ParametersTemplate {
       final e = p.declaredFragment!.element;
 
       final value = Parameter(
-        name: e.name3!,
+        name: e.name!,
         defaultValueSource: e.defaultValue,
         isRequired: e.isRequiredNamed,
         isFinal: addImplicitFinal || e.isFinal,
         type: e.type,
         typeDisplayString: parseTypeSource(p),
-        decorators: parseDecorators(e.metadata2.annotations),
+        decorators: parseDecorators(e.metadata.annotations),
         doc: p.documentation ?? '',
         showDefaultValue: true,
         parameterElement: e,
